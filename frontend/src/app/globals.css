@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+:root {
+  --ink: #1A1D1B;
+  --green: #1F4D36;
+  --paper: #FFFFFF;
+  --shade: #F1F2EE;
+  --rule: #D3D7CF;
+  --red: #A3261B;
+}
+@theme {
+  --color-ink: #1a1d1b;
+  --color-ledger: #1f4d36;
+  --color-shade: #f1f2ee;
+  --color-rule: #d3d7cf;
+}
+body { margin: 0; color: var(--ink); background: var(--paper); }
