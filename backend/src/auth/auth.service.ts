@@ -27,11 +27,14 @@ export class AuthService {
   }
 
   async login(dto: LoginDto) {
-    const user = await this.usersService.findForLogin(dto.email);
-    const ok = user && await bcrypt.compare(dto.password, user.passwordHash);
-    if (!ok) throw new UnauthorizedException('Invalid email or password');
+  const user = await this.usersService.findForLogin(dto.email);
+  const ok = user && await bcrypt.compare(dto.password, user.passwordHash);
+  if (!ok) throw new UnauthorizedException('Invalid email or password');
 
-    const payload = { sub: user.id, role: user.role };
-    return { accessToken: await this.jwtService.signAsync(payload) };
-  }
+  const payload = { sub: user.id, role: user.role };
+  return {
+    accessToken: await this.jwtService.signAsync(payload),
+    user: { id: user.id, name: user.name, role: user.role },
+  };
+}
 }
