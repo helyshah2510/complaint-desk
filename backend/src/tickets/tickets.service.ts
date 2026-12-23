@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { Ticket } from '../entities/ticket.entity.js';
 import { CreateTicketDto } from './dto/create-ticket.dto.js';
 import { TicketHistory } from '../entities/ticket-history.entity.js';
+import { UserRole } from '../entities/user.entity.js';
 
 @Injectable()
 export class TicketsService {
@@ -32,5 +33,23 @@ export class TicketsService {
 
             return ticket;
         });
+    }
+    
+    findAll(userId: number, role: UserRole) {
+        const order = { createdAt: 'ASC' as const };
+
+        if (role === UserRole.CLIENT) {
+            return this.tickets.find({ where: { clientId: userId }, order });
+        }
+
+        if (role === UserRole.STAFF) {
+            return this.tickets.find({ where: { assigneeId: userId }, order });
+        }
+
+        if (role === UserRole.SENIOR) {
+            return this.tickets.find({ order });
+        }
+
+        return []; // unknown role sees nothing
     }
 }
