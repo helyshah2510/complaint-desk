@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import { apiFetch } from '../lib/api';
+import { hasUnreadComment } from '../lib/commentSeen';
 import CommentsModal from './CommentsModal';
 
 type Ticket = {
@@ -12,6 +13,8 @@ type Ticket = {
     assigneeName: string | null;
     isEscalated: boolean;
     createdAt: string;
+    lastCommentAt: string | null;
+    lastCommentAuthorId: number | null;
 };
 
 const STEPS = ['open', 'assigned', 'in_progress', 'resolved'];
@@ -40,14 +43,22 @@ const day = (date: string) =>
     new Date(date).toLocaleDateString('en-IN', { dateStyle: 'medium' });
 
 // Icon only for now: comments come later
-function CommentIcon({ ticketId, onClick }: { ticketId: number; onClick: () => void }) {
+function CommentIcon({
+    ticketId,
+    unread,
+    onClick,
+}: {
+    ticketId: number;
+    unread: boolean;
+    onClick: () => void;
+}) {
     return (
         <button
             type="button"
             onClick={onClick}
             aria-label={`Comments on ticket ${ticketId}`}
             title="Comments"
-            className="rounded border border-rule bg-white p-2 text-ledger"
+            className="relative rounded border border-rule bg-white p-2 text-ledger"
         >
             <svg
                 width="18"
@@ -61,6 +72,12 @@ function CommentIcon({ ticketId, onClick }: { ticketId: number; onClick: () => v
             >
                 <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
             </svg>
+            {unread && (
+                <span
+                    aria-label="New comment"
+                    className="absolute -top-1 -right-1 size-2.5 rounded-full bg-red-600 ring-2 ring-white"
+                />
+            )}
         </button>
     );
 }
@@ -76,6 +93,7 @@ export default function ClientDashboard({ name }: { name: string }) {
     const [description, setDescription] = useState('');
     const [sending, setSending] = useState(false);
     const [chat, setChat] = useState<Ticket | null>(null);
+    const [, setSeenVersion] = useState(0);
 
     useEffect(() => {
         apiFetch<Ticket[]>('/tickets')
@@ -209,7 +227,11 @@ export default function ClientDashboard({ name }: { name: string }) {
                                 </span>
                             )}
                         </h2>
-                        <CommentIcon ticketId={tracked.id} onClick={() => setChat(tracked)} />
+                        <CommentIcon
+                            ticketId={tracked.id}
+                            unread={hasUnreadComment(tracked)}
+                            onClick={() => setChat(tracked)}
+                        />
                     </div>
                     <p className="mt-1 text-sm">{tracked.description}</p>
                     <ol className="mt-4 grid gap-2 sm:grid-cols-4">
@@ -314,7 +336,11 @@ export default function ClientDashboard({ name }: { name: string }) {
                                         {t.assigneeName ?? 'Not assigned yet'}
                                     </td>
                                     <td className="px-4 py-3">
-                                        <CommentIcon ticketId={t.id} onClick={() => setChat(t)} />
+                                        <CommentIcon
+                                            ticketId={t.id}
+                                            unread={hasUnreadComment(t)}
+                                            onClick={() => setChat(t)}
+                                        />
                                     </td>
                                 </tr>
                             ))}
@@ -326,7 +352,13 @@ export default function ClientDashboard({ name }: { name: string }) {
                     )}
                 </div>
             </section>
-            {chat && <CommentsModal ticket={chat} onClose={() => setChat(null)} />}
+            {chat && (
+                <CommentsModal
+                    ticket={chat}
+                    onClose={() => setChat(null)}
+                    onSeen={() => setSeenVersion((v) => v + 1)}
+                />
+            )}
         </div>
     );
 }

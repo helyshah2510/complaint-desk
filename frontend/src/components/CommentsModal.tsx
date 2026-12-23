@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
+import { markCommentsSeen } from '../lib/commentSeen';
 
 type Comment = {
   id: number;
@@ -14,9 +15,11 @@ type Comment = {
 export default function CommentsModal({
   ticket,
   onClose,
+  onSeen,
 }: {
   ticket: { id: number; status: string };
   onClose: () => void;
+  onSeen?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [comments, setComments] = useState<Comment[] | null>(null);
@@ -24,6 +27,10 @@ export default function CommentsModal({
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const [version, setVersion] = useState(0); // change it to reload
+  const onSeenRef = useRef(onSeen);
+  useEffect(() => {
+    onSeenRef.current = onSeen;
+  }, [onSeen]);
 
   // open the pop-up as soon as it appears
   useEffect(() => {
@@ -32,7 +39,12 @@ export default function CommentsModal({
 
   useEffect(() => {
     apiFetch<Comment[]>(`/tickets/${ticket.id}/comments`)
-      .then(setComments)
+      .then((list) => {
+        setComments(list);
+        const latest = list.at(-1)?.createdAt ?? null;
+        markCommentsSeen(ticket.id, latest);
+        onSeenRef.current?.();
+      })
       .catch((e: Error) => setError(e.message));
   }, [ticket.id, version]);
 

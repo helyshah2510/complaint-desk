@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
+import { hasUnreadComment } from '../lib/commentSeen';
 import CommentsModal from './CommentsModal';
 
 type Ticket = {
@@ -14,6 +15,8 @@ type Ticket = {
     dueAt: string | null;
     isEscalated: boolean;
     createdAt: string;
+    lastCommentAt: string | null;
+    lastCommentAuthorId: number | null;
 };
 
 type History = {
@@ -84,6 +87,7 @@ export default function StaffDashboard() {
     );
     const dialog = useRef<HTMLDialogElement>(null);
     const [chat, setChat] = useState<Ticket | null>(null);
+    const [, setSeenVersion] = useState(0);
 
     useEffect(() => {
         apiFetch<Ticket[]>('/tickets')
@@ -156,12 +160,18 @@ export default function StaffDashboard() {
             )}
             <button
                 type="button"
-                className={iconButton}
+                className={`relative ${iconButton}`}
                 aria-label={`Comments on ticket ${t.id}`}
                 title="Comments"
                 onClick={() => setChat(t)}
             >
                 <Icon path={COMMENT} />
+                {hasUnreadComment(t) && (
+                    <span
+                        aria-label="New comment"
+                        className="absolute -top-1 -right-1 size-2.5 rounded-full bg-red-600 ring-2 ring-white"
+                    />
+                )}
             </button>
             <button
                 type="button"
@@ -308,7 +318,13 @@ export default function StaffDashboard() {
                     ))}
                 </ol>
             </dialog>
-            {chat && <CommentsModal ticket={chat} onClose={() => setChat(null)} />}
+            {chat && (
+                <CommentsModal
+                    ticket={chat}
+                    onClose={() => setChat(null)}
+                    onSeen={() => setSeenVersion((v) => v + 1)}
+                />
+            )}
         </div>
     );
 }

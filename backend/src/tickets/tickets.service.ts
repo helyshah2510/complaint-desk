@@ -53,11 +53,33 @@ export class TicketsService {
             order: { createdAt: 'ASC' },
         });
 
-        return tickets.map(({ assignee, client, ...ticket }) => ({
-            ...ticket,
-            assigneeName: assignee?.name ?? null,
-            clientName: client?.name ?? null,
-        }));
+        if (tickets.length === 0) return [];
+
+        const latestComments = await this.tickets.manager
+            .createQueryBuilder(Comment, 'c')
+            .distinctOn(['c.ticketId'])
+            .where('c.ticketId IN (:...ticketIds)', {
+                ticketIds: tickets.map((t) => t.id),
+            })
+            .orderBy('c.ticketId', 'ASC')
+            .addOrderBy('c.createdAt', 'DESC')
+            .addOrderBy('c.id', 'DESC')
+            .getMany();
+
+        const latestByTicket = new Map(
+            latestComments.map((c) => [c.ticketId, c]),
+        );
+
+        return tickets.map(({ assignee, client, ...ticket }) => {
+            const lastComment = latestByTicket.get(ticket.id);
+            return {
+                ...ticket,
+                assigneeName: assignee?.name ?? null,
+                clientName: client?.name ?? null,
+                lastCommentAt: lastComment?.createdAt ?? null,
+                lastCommentAuthorId: lastComment?.authorId ?? null,
+            };
+        });
     }
 
     // The security guard: gives the ticket only if this user may see it
