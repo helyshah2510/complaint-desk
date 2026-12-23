@@ -1,4 +1,4 @@
-import { Body, Controller, Post, Req, UseGuards,Get} from '@nestjs/common';
+import { Body, Controller, Post, Req, UseGuards, Get,Param,Patch,ParseIntPipe } from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
@@ -6,6 +6,7 @@ import { Roles } from '../auth/roles.decorator.js';
 import { UserRole } from '../entities/user.entity.js';
 import { TicketsService } from './tickets.service.js';
 import { CreateTicketDto } from './dto/create-ticket.dto.js';
+import { AssignTicketDto } from './dto/assign-ticket.dto.js';
 
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -23,5 +24,15 @@ export class TicketsController {
     @Get()
     findAll(@Req() req: any) {
         return this.ticketsService.findAll(req.user.sub, req.user.role);
+    }
+
+    @Roles(UserRole.SENIOR)
+    @Patch(':id/assign')
+    assign(
+        @Param('id', ParseIntPipe) id: number,
+        @Body() dto: AssignTicketDto,
+        @Req() req: any,
+    ) {
+        return this.ticketsService.assign(id, dto, req.user.sub);
     }
 }
