@@ -7,6 +7,8 @@ import { TicketHistory } from '../entities/ticket-history.entity.js';
 import { UserRole, User } from '../entities/user.entity.js';
 import { AssignTicketDto } from './dto/assign-ticket.dto.js';
 import { UpdateStatusDto } from './dto/update-status.dto.js';
+import { Comment } from '../entities/comment.entity.js';
+import { CreateCommentDto } from './dto/create-comment.dto.js';
 
 @Injectable()
 export class TicketsService {
@@ -58,7 +60,8 @@ export class TicketsService {
         }));
     }
 
-    async findOne(ticketId: number, userId: number, role: UserRole) {
+    // The security guard: gives the ticket only if this user may see it
+    private async getVisibleTicket(ticketId: number, userId: number, role: UserRole) {
         const ticket = await this.tickets.findOneBy({ id: ticketId });
 
         const canSee =
@@ -69,12 +72,48 @@ export class TicketsService {
 
         if (!canSee) throw new NotFoundException('Ticket not found');
 
+        return ticket;
+    }
+
+    async findOne(ticketId: number, userId: number, role: UserRole) {
+        const ticket = await this.getVisibleTicket(ticketId, userId, role);
+
         const history = await this.tickets.manager.find(TicketHistory, {
             where: { ticketId },
             order: { createdAt: 'ASC' },
         });
 
         return { ...ticket, history };
+    }
+
+    async addComment(ticketId: number, dto: CreateCommentDto, userId: number, role: UserRole) {
+        const ticket = await this.getVisibleTicket(ticketId, userId, role);
+
+        if (ticket.status === TicketStatus.CLOSED) {
+            throw new BadRequestException('This ticket is closed. Please raise a new one');
+        }
+
+        const repo = this.tickets.manager.getRepository(Comment);
+
+        return repo.save(
+            repo.create({ ticketId, authorId: userId, message: dto.message }),
+        );
+    }
+
+    async findComments(ticketId: number, userId: number, role: UserRole) {
+        await this.getVisibleTicket(ticketId, userId, role);
+
+        const comments = await this.tickets.manager.find(Comment, {
+            where: { ticketId },
+            relations: { author: true },
+            order: { createdAt: 'ASC' },
+        });
+
+        return comments.map(({ author, ...comment }) => ({
+            ...comment,
+            authorName: author.name,
+            authorRole: author.role,
+        }));
     }
 
     findStaff() {
