@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
+import CommentsModal from './CommentsModal';
 
 type Ticket = {
     id: number;
@@ -89,6 +90,7 @@ export default function SeniorDashboard() {
     );
     const dialog = useRef<HTMLDialogElement>(null);
 
+    const [chat, setChat] = useState<Ticket | null>(null);
     useEffect(() => {
         Promise.all([
             apiFetch<Ticket[]>('/tickets'),
@@ -173,8 +175,8 @@ export default function SeniorDashboard() {
                     <div
                         key={card.label}
                         className={`rounded-lg border p-4 ${card.red
-                                ? 'border-red-300 bg-red-50 text-red-800'
-                                : 'border-rule bg-white'
+                            ? 'border-red-300 bg-red-50 text-red-800'
+                            : 'border-rule bg-white'
                             }`}
                     >
                         <p className="text-sm">{card.label}</p>
@@ -265,6 +267,7 @@ export default function SeniorDashboard() {
                                     overdue={isOverdue(t)}
                                     onAssign={assign}
                                     onHistory={showHistory}
+                                    onComments={setChat}
                                 />
                             ))}
                         </tbody>
@@ -334,6 +337,7 @@ export default function SeniorDashboard() {
                     ))}
                 </ol>
             </dialog>
+            {chat && <CommentsModal ticket={chat} onClose={() => setChat(null)} />}
         </div>
     );
 }
@@ -344,12 +348,14 @@ function Row({
     overdue,
     onAssign,
     onHistory,
+    onComments,
 }: {
     ticket: Ticket;
     staff: Staff[];
     overdue: boolean;
     onAssign: (id: number, assigneeId: number, priority: string) => void;
     onHistory: (id: number) => void;
+     onComments: (ticket: Ticket) => void;
 }) {
     const [assigneeId, setAssigneeId] = useState(String(t.assigneeId ?? ''));
     const [priority, setPriority] = useState(t.priority ?? '');
@@ -440,8 +446,9 @@ function Row({
                     <button
                         type="button"
                         className={iconButton}
-                        aria-label={`Comments on ticket ${t.id} (coming soon)`}
-                        title="Comments coming soon"
+                        aria-label={`Comments on ticket ${t.id}`}
+                        title="Comments"
+                        onClick={() => onComments(t)}
                     >
                         <Icon path={COMMENT} />
                     </button>
