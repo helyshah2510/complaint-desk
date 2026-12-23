@@ -1,4 +1,4 @@
-import { Body, Controller, Post, Req, UseGuards, Get,Param,Patch,ParseIntPipe } from '@nestjs/common';
+import { Body, Controller, Post, Req, UseGuards, Get, Param, Patch, ParseIntPipe } from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
@@ -7,6 +7,7 @@ import { UserRole } from '../entities/user.entity.js';
 import { TicketsService } from './tickets.service.js';
 import { CreateTicketDto } from './dto/create-ticket.dto.js';
 import { AssignTicketDto } from './dto/assign-ticket.dto.js';
+import { UpdateStatusDto } from './dto/update-status.dto.js';
 
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -34,5 +35,27 @@ export class TicketsController {
         @Req() req: any,
     ) {
         return this.ticketsService.assign(id, dto, req.user.sub);
+    }
+
+    @Roles(UserRole.STAFF)
+    @Patch(':id/status')
+    updateStatus(
+        @Param('id', ParseIntPipe) id: number,
+        @Body() dto: UpdateStatusDto,
+        @Req() req: any,
+    ) {
+        return this.ticketsService.updateStatus(id, dto, req.user.sub);
+    }
+
+    @Roles(UserRole.CLIENT, UserRole.STAFF, UserRole.SENIOR)
+    @Get(':id')
+    findOne(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
+        return this.ticketsService.findOne(id, req.user.sub, req.user.role);
+    }
+
+    @Roles(UserRole.SENIOR)
+    @Get('staff')
+    findStaff() {
+        return this.ticketsService.findStaff();
     }
 }

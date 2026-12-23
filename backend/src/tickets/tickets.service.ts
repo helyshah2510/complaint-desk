@@ -1,11 +1,12 @@
-import { Injectable,NotFoundException,BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Ticket,TicketStatus,TicketPriority } from '../entities/ticket.entity.js';
+import { Ticket, TicketStatus, TicketPriority } from '../entities/ticket.entity.js';
 import { CreateTicketDto } from './dto/create-ticket.dto.js';
 import { TicketHistory } from '../entities/ticket-history.entity.js';
-import { UserRole,User } from '../entities/user.entity.js';
+import { UserRole, User } from '../entities/user.entity.js';
 import { AssignTicketDto } from './dto/assign-ticket.dto.js';
+import { UpdateStatusDto } from './dto/update-status.dto.js';
 
 @Injectable()
 export class TicketsService {
@@ -54,6 +55,33 @@ export class TicketsService {
         return []; // unknown role sees nothing
     }
 
+    async findOne(ticketId: number, userId: number, role: UserRole) {
+        const ticket = await this.tickets.findOneBy({ id: ticketId });
+
+        const canSee =
+            ticket &&
+            (role === UserRole.SENIOR ||
+                (role === UserRole.CLIENT && ticket.clientId === userId) ||
+                (role === UserRole.STAFF && ticket.assigneeId === userId));
+
+        if (!canSee) throw new NotFoundException('Ticket not found');
+
+        const history = await this.tickets.manager.find(TicketHistory, {
+            where: { ticketId },
+            order: { createdAt: 'ASC' },
+        });
+
+        return { ...ticket, history };
+    }
+
+    findStaff() {
+        return this.tickets.manager.find(User, {
+            where: { role: UserRole.STAFF },
+            select: { id: true, name: true },
+            order: { name: 'ASC' },
+        });
+    }
+
     assign(ticketId: number, dto: AssignTicketDto, seniorId: number) {
         const DUE_HOURS = { high: 4, medium: 24, low: 48 };
 
@@ -95,6 +123,45 @@ export class TicketsService {
                     action: 'assigned',
                     oldValue,
                     newValue: `assignee ${staff.id}, priority ${ticket.priority}`,
+                }),
+            );
+
+            return ticket;
+        });
+    }
+    updateStatus(ticketId: number, dto: UpdateStatusDto, staffId: number) {
+        // the only move allowed from each status
+        const NEXT: Partial<Record<TicketStatus, TicketStatus>> = {
+            [TicketStatus.ASSIGNED]: TicketStatus.IN_PROGRESS,
+            [TicketStatus.IN_PROGRESS]: TicketStatus.RESOLVED,
+            [TicketStatus.RESOLVED]: TicketStatus.CLOSED,
+        };
+
+        return this.tickets.manager.transaction(async (manager) => {
+            const ticket = await manager.findOneBy(Ticket, { id: ticketId });
+            if (!ticket) throw new NotFoundException('Ticket not found');
+
+            if (ticket.assigneeId !== staffId) {
+                throw new ForbiddenException('This ticket is not assigned to you');
+            }
+
+            if (NEXT[ticket.status] !== dto.status) {
+                throw new BadRequestException(
+                    `Cannot move from ${ticket.status} to ${dto.status}`,
+                );
+            }
+
+            const oldValue = ticket.status;
+            ticket.status = dto.status;
+            await manager.save(ticket);
+
+            await manager.save(
+                manager.create(TicketHistory, {
+                    ticketId,
+                    changedById: staffId,
+                    action: 'status_changed',
+                    oldValue,
+                    newValue: dto.status,
                 }),
             );
 
