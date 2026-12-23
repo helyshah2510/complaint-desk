@@ -1,4 +1,14 @@
-import { Body, Controller, Post, Req, UseGuards, Get, Param, Patch, ParseIntPipe } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/roles.guard.js';
@@ -13,49 +23,50 @@ import { UpdateStatusDto } from './dto/update-status.dto.js';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('tickets')
 export class TicketsController {
-    constructor(private ticketsService: TicketsService) { }
+  constructor(private ticketsService: TicketsService) {}
 
-    @Roles(UserRole.CLIENT)
-    @Post()
-    create(@Body() dto: CreateTicketDto, @Req() req: any) {
-        return this.ticketsService.create(dto, req.user.sub);
-    }
+  @Roles(UserRole.CLIENT)
+  @Post()
+  create(@Body() dto: CreateTicketDto, @Req() req: any) {
+    return this.ticketsService.create(dto, req.user.sub);
+  }
 
-    @Roles(UserRole.CLIENT, UserRole.STAFF, UserRole.SENIOR)
-    @Get()
-    findAll(@Req() req: any) {
-        return this.ticketsService.findAll(req.user.sub, req.user.role);
-    }
+  @Roles(UserRole.CLIENT, UserRole.STAFF, UserRole.SENIOR)
+  @Get()
+  findAll(@Req() req: any) {
+    return this.ticketsService.findAll(req.user.sub, req.user.role);
+  }
 
-    @Roles(UserRole.SENIOR)
-    @Patch(':id/assign')
-    assign(
-        @Param('id', ParseIntPipe) id: number,
-        @Body() dto: AssignTicketDto,
-        @Req() req: any,
-    ) {
-        return this.ticketsService.assign(id, dto, req.user.sub);
-    }
+  // Fixed word: must stay above ':id'
+  @Roles(UserRole.SENIOR)
+  @Get('staff')
+  findStaff() {
+    return this.ticketsService.findStaff();
+  }
 
-    @Roles(UserRole.STAFF)
-    @Patch(':id/status')
-    updateStatus(
-        @Param('id', ParseIntPipe) id: number,
-        @Body() dto: UpdateStatusDto,
-        @Req() req: any,
-    ) {
-        return this.ticketsService.updateStatus(id, dto, req.user.sub);
-    }
+  @Roles(UserRole.CLIENT, UserRole.STAFF, UserRole.SENIOR)
+  @Get(':id')
+  findOne(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
+    return this.ticketsService.findOne(id, req.user.sub, req.user.role);
+  }
 
-    @Roles(UserRole.CLIENT, UserRole.STAFF, UserRole.SENIOR)
-    @Get(':id')
-    findOne(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
-        return this.ticketsService.findOne(id, req.user.sub, req.user.role);
-    }
+  @Roles(UserRole.SENIOR)
+  @Patch(':id/assign')
+  assign(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: AssignTicketDto,
+    @Req() req: any,
+  ) {
+    return this.ticketsService.assign(id, dto, req.user.sub);
+  }
 
-    @Roles(UserRole.SENIOR)
-    @Get('staff')
-    findStaff() {
-        return this.ticketsService.findStaff();
-    }
+  @Roles(UserRole.STAFF)
+  @Patch(':id/status')
+  updateStatus(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateStatusDto,
+    @Req() req: any,
+  ) {
+    return this.ticketsService.updateStatus(id, dto, req.user.sub);
+  }
 }

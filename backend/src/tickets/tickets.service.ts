@@ -37,22 +37,25 @@ export class TicketsService {
         });
     }
 
-    findAll(userId: number, role: UserRole) {
-        const order = { createdAt: 'ASC' as const };
+    async findAll(userId: number, role: UserRole) {
+        const where =
+            role === UserRole.CLIENT ? { clientId: userId }
+                : role === UserRole.STAFF ? { assigneeId: userId }
+                    : role === UserRole.SENIOR ? {}
+                        : null;
+        if (!where) return [];
 
-        if (role === UserRole.CLIENT) {
-            return this.tickets.find({ where: { clientId: userId }, order });
-        }
+        const tickets = await this.tickets.find({
+            where,
+            relations: { assignee: true, client: true },
+            order: { createdAt: 'ASC' },
+        });
 
-        if (role === UserRole.STAFF) {
-            return this.tickets.find({ where: { assigneeId: userId }, order });
-        }
-
-        if (role === UserRole.SENIOR) {
-            return this.tickets.find({ order });
-        }
-
-        return []; // unknown role sees nothing
+        return tickets.map(({ assignee, client, ...ticket }) => ({
+            ...ticket,
+            assigneeName: assignee?.name ?? null,
+            clientName: client?.name ?? null,
+        }));
     }
 
     async findOne(ticketId: number, userId: number, role: UserRole) {
@@ -105,9 +108,16 @@ export class TicketsService {
 
             ticket.assigneeId = staff.id;
             ticket.priority = dto.priority;
-            ticket.dueAt = new Date(
-                ticket.createdAt.getTime() + DUE_HOURS[dto.priority] * 60 * 60 * 1000,
-            );
+            ticket.assigneeId = staff.id;
+            ticket.priority = dto.priority;
+
+            // 👇 this replaces your old dueAt lines
+            if (!ticket.isEscalated) {
+                ticket.dueAt = new Date(
+                    ticket.createdAt.getTime() + DUE_HOURS[dto.priority] * 60 * 60 * 1000,
+                );
+            }
+
             if (ticket.status === TicketStatus.OPEN) {
                 ticket.status = TicketStatus.ASSIGNED;
             }
@@ -122,7 +132,7 @@ export class TicketsService {
                     changedById: seniorId,
                     action: 'assigned',
                     oldValue,
-                    newValue: `assignee ${staff.id}, priority ${ticket.priority}`,
+                    newValue: `assignee ${staff.name}, priority ${ticket.priority}`,
                 }),
             );
 
