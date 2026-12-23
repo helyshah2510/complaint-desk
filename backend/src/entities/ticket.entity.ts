@@ -41,12 +41,8 @@ export class Ticket {
     })
     status: TicketStatus;
 
-    @Column({
-        type: 'enum',
-        enum: TicketPriority,
-        default: TicketPriority.LOW,
-    })
-    priority: TicketPriority;
+    @Column({ type: 'enum', enum: TicketPriority, nullable: true })
+    priority: TicketPriority | null;
 
     @ManyToOne(() => User, { nullable: false })
     @JoinColumn({ name: 'clientId' })
@@ -68,9 +64,9 @@ export class Ticket {
     @Column({ default: false })
     isEscalated: boolean;
 
-    @CreateDateColumn()
+    @CreateDateColumn({ type: 'timestamptz' })
     createdAt: Date;
 
-    @UpdateDateColumn()
+    @UpdateDateColumn({ type: 'timestamptz' })
     updatedAt: Date;
 }
