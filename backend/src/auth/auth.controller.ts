@@ -28,12 +28,4 @@ export class AuthController {
     me(@Req() req: any) {
         return req.user;
     }
-
-    @ApiBearerAuth()
-    @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles(UserRole.SENIOR)
-    @Get('admin-test')
-    adminTest() {
-        return { message: 'Welcome, senior' };
-    }
 }
