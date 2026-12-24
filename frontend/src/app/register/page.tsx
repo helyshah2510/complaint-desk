@@ -6,6 +6,13 @@ import { FormEvent, useState } from 'react';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
+// Which dashboard each role goes to
+const HOME_BY_ROLE: Record<string, string> = {
+  client: '/client',
+  staff: '/staff',
+  senior: '/admin',
+};
+
 const input =
   'mt-1 w-full rounded border border-rule bg-white px-3 py-2.5 font-normal outline-none focus:border-ledger focus:ring-1 focus:ring-ledger';
 
@@ -39,7 +46,11 @@ export default function RegisterPage() {
         return;
       }
 
-      router.push('/login');
+      const { accessToken, user } = await res.json();
+      localStorage.setItem('token', accessToken);
+      localStorage.setItem('user', JSON.stringify(user));
+
+      router.push(HOME_BY_ROLE[user.role.toLowerCase()] ?? '/client');
     } catch {
       setError('Cannot reach the server. Is the backend running?');
     } finally {
@@ -99,15 +110,16 @@ export default function RegisterPage() {
               <input
                 className={input}
                 type="password"
-                placeholder="Minimum 8 characters"
+                placeholder="Exactly 9 characters"
                 autoComplete="new-password"
                 required
-                minLength={8}
+                minLength={9}
+                maxLength={9}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
               <span className="mt-1 block text-xs font-normal">
-                Must be at least 8 characters.
+                Must be exactly 9 characters.
               </span>
             </label>
 

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 
@@ -21,7 +21,7 @@ const DEMO_USERS = [
 ];
 
 const input =
-  'mt-1 w-full rounded border border-rule bg-white px-3 py-2.5 font-normal outline-none focus:border-ledger focus:ring-1 focus:ring-ledger';
+  'mt-1 w-full rounded border border-rule bg-white px-3 py-2.5 font-normal outline-none focus:border-ledger focus:ring-1 focus:ring-ledger disabled:cursor-not-allowed disabled:bg-shade disabled:opacity-60';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -29,9 +29,32 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+
+  const isLocked = secondsLeft > 0;
+
+  // Countdown timer when locked out
+  useEffect(() => {
+    if (!isLocked) return;
+
+    const timer = setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          setError('');
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [isLocked]);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (isLocked) return;
+
     setError('');
     setLoading(true);
 
@@ -44,6 +67,13 @@ export default function LoginPage() {
 
       if (!res.ok) {
         const data = await res.json().catch(() => null);
+
+        if (res.status === 429) {
+          // Use Retry-After header from NestJS if available, otherwise default to 60s
+          const retryAfter = Number(res.headers.get('Retry-After'));
+          setSecondsLeft(retryAfter > 0 ? retryAfter : 60);
+        }
+
         setError([data?.message ?? 'Login failed'].flat().join(', '));
         return;
       }
@@ -89,6 +119,7 @@ export default function LoginPage() {
                 placeholder="you@example.com"
                 autoComplete="email"
                 required
+                disabled={isLocked}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
@@ -99,9 +130,12 @@ export default function LoginPage() {
               <input
                 className={input}
                 type="password"
-                placeholder="Enter your password"
+                placeholder="Enter your 9-character password"
                 autoComplete="current-password"
                 required
+                minLength={9}
+                maxLength={9}
+                disabled={isLocked}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -110,15 +144,20 @@ export default function LoginPage() {
             {error && (
               <p role="alert" className="text-sm text-red-700">
                 {error}
+                {isLocked && ` (${secondsLeft}s remaining)`}
               </p>
             )}
 
             <button
               type="submit"
-              disabled={loading}
-              className="w-full rounded bg-ledger py-2.5 font-semibold text-white disabled:opacity-60"
+              disabled={loading || isLocked}
+              className="w-full rounded bg-ledger py-2.5 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {loading ? 'Signing in...' : 'Sign in'}
+              {isLocked
+                ? `Locked (${secondsLeft}s)`
+                : loading
+                  ? 'Signing in...'
+                  : 'Sign in'}
             </button>
           </form>
 
@@ -131,8 +170,9 @@ export default function LoginPage() {
                 <button
                   key={demo.email}
                   type="button"
+                  disabled={isLocked}
                   onClick={() => setEmail(demo.email)}
-                  className="rounded border border-rule bg-white px-2 py-1 text-xs font-semibold"
+                  className="rounded border border-rule bg-white px-2 py-1 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {demo.label}
                 </button>
