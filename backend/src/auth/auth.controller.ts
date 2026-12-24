@@ -7,6 +7,7 @@ import { ApiBearerAuth } from '@nestjs/swagger';
 import { RolesGuard } from './roles.guard.js';
 import { UserRole } from '../entities/user.entity.js';
 import { Roles } from './roles.decorator.js';
+import { ThrottlerGuard } from '@nestjs/throttler';
 
 @Controller('auth')
 export class AuthController {
@@ -17,6 +18,7 @@ export class AuthController {
         return this.authService.register(dto);
     }
 
+    @UseGuards(ThrottlerGuard) 
     @Post('login')
     login(@Body() dto: LoginDto) {
         return this.authService.login(dto);
